@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Orb Dodge</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #0a0a1a;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  #gameCanvas {
+    border: 2px solid #00ffff;
+    box-shadow: 0 0 20px #00ffff, inset 0 0 20px #00ffff;
+    background: radial-gradient(circle, #1a1a3a 0%, #0a0a1a 100%);
+    cursor: none;
+  }
+  #ui {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 10;
+    text-shadow: 0 0 10px #00ffff;
+  }
+  #score, #highScore {
+    font-size: 24px;
+    margin: 5px 0;
+  }
+  #startScreen, #gameOver {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    background: rgba(10, 10, 30, 0.9);
+    padding: 40px;
+    border: 2px solid #00ffff;
+    border-radius: 15px;
+    box-shadow: 0 0 30px #00ffff;
+    z-index: 20;
+  }
+  button {
+    background: #00ffff;
+    color: #0a0a1a;
+    border: none;
+    padding: 15px 30px;
+    font-size: 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    margin-top: 20px;
+    box-shadow: 0 0 15px #00ffff;
+    transition: all 0.3s;
+  }
+  button:hover {
+    background: #fff;
+    box-shadow: 0 0 25px #fff;
+  }
+  h1 {
+    color: #00ffff;
+    text-shadow: 0 0 20px #00ffff;
+    margin: 0 0 10px 0;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+<div id="ui">
+  <div id="score">Score: 0</div>
+  <div id="highScore">High Score: 0</div>
+</div>
+<div id="startScreen">
+  <h1>Neon Orb Dodge</h1>
+  <p>Move with mouse or arrow keys<br>Dodge red orbs 🔴<br>Collect green orbs 🟢<br>Survive as long as you can!</p>
+  <button onclick="startGame()">Start Game</button>
+</div>
+<div id="gameOver" style="display:none;">
+  <h1>Game Over!</h1>
+  <p id="finalScore"></p>
+  <button onclick="startGame()">Play Again</button>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const highScoreEl = document.getElementById('highScore');
+const startScreen = document.getElementById('startScreen');
+const gameOverScreen = document.getElementById('gameOver');
+const finalScoreEl = document.getElementById('finalScore');
+
+let player = { x: 400, y: 300, radius: 15, speed: 5 };
+let orbs = [];
+let particles = [];
+let score = 0;
+let highScore = localStorage.getItem('neonOrbHighScore') || 0;
+let gameRunning = false;
+let spawnRate = 60;
+let frame = 0;
+let mouseX = 400, mouseY = 300;
+
+highScoreEl.textContent = `High Score: ${highScore}`;
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+});
+
+document.addEventListener('keydown', (e) => {
+  if (!gameRunning) return;
+  if (e.key === 'ArrowLeft') player.x -= player.speed;
+  if (e.key === 'ArrowRight') player.x += player.speed;
+  if (e.key === 'ArrowUp') player.y -= player.speed;
+  if (e.key === 'ArrowDown') player.y += player.speed;
+});
+
+function startGame() {
+  player = { x: 400, y: 300, radius: 15, speed: 5 };
+  orbs = [];
+  particles = [];
+  score = 0;
+  spawnRate = 60;
+  frame = 0;
+  gameRunning = true;
+  startScreen.style.display = 'none';
+  gameOverScreen.style.display = 'none';
+  scoreEl.textContent = 'Score: 0';
+  gameLoop();
+}
+
+function spawnOrb() {
+  const isGood = Math.random() < 0.3;
+  const side = Math.floor(Math.random() * 4);
+  let x, y, vx, vy;
+  if (side === 0) { x = Math.random() * canvas.width; y = -20; vx = (Math.random()-0.5)*2; vy = 2 + Math.random()*3; }
+  else if (side === 1) { x = canvas.width + 20; y = Math.random() * canvas.height; vx = -(2 + Math.random()*3); vy = (Math.random()-0.5)*2; }
+  else if (side === 2) { x = Math.random() * canvas.width; y = canvas.height + 20; vx = (Math.random()-0.5)*2; vy = -(2 + Math.random()*3); }
+  else { x = -20; y = Math.random() * canvas.height; vx = 2 + Math.random()*3; vy = (Math.random()-0.5)*2; }
+  
+  orbs.push({
+    x, y, vx, vy,
+    radius: isGood ? 12 : 18,
+    color: isGood ? '#00ff00' : '#ff0066',
+    good: isGood,
+    glow: isGood ? '#00ff00' : '#ff0066'
+  });
+}
+
+function createParticles(x, y, color) {
+  for (let i = 0; i < 15; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: (Math.random() - 0.5) * 8,
+      life: 30,
+      color
+    });
+  }
+}
+
+function update() {
+  frame++;
+  if (frame % Math.max(10, spawnRate) === 0) spawnOrb();
+  if (frame % 300 === 0 && spawnRate > 15) spawnRate -= 5;
+
+  // Player follow mouse smoothly
+  player.x += (mouseX - player.x) * 0.15;
+  player.y += (mouseY - player.y) * 0.15;
+  player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+  player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i];
+    o.x += o.vx;
+    o.y += o.vy;
+    if (o.x < -50 || o.x > canvas.width + 50 || o.y < -50 || o.y > canvas.height + 50) {
+      orbs.splice(i, 1);
+      continue;
+    }
+    const dx = player.x - o.x;
+    const dy = player.y - o.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < player.radius + o.radius) {
+      if (o.good) {
+        score += 10;
+        createParticles(o.x, o.y, '#00ff00');
+        orbs.splice(i, 1);
+      } else {
+        createParticles(player.x, player.y, '#ff0066');
+        endGame();
+        return;
+      }
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  scoreEl.textContent = `Score: ${score}`;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Draw particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life / 30;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Draw orbs with glow
+  orbs.forEach(o => {
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = o.glow;
+    ctx.fillStyle = o.color;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, o.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  // Draw player
+  ctx.shadowBlur = 25;
+  ctx.shadowColor = '#00ffff';
+  ctx.fillStyle = '#00ffff';
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function gameLoop() {
+  if (!gameRunning) return;
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  gameRunning = false;
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('neonOrbHighScore', highScore);
+    highScoreEl.textContent = `High Score: ${highScore}`;
+  }
+  finalScoreEl.textContent = `Your Score: ${score}`;
+  gameOverScreen.style.display = 'block';
+}
+</script>
+</body>
+</html>
